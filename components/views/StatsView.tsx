@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { AppRecord, CategoryType, CategoryConfig, DailyRecord, TeaRecord, MahjongRecord } from '../../types';
 import { Icons } from '../Icons';
-import { BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, Tooltip, CartesianGrid, XAxis } from 'recharts';
+import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, Tooltip, CartesianGrid, XAxis } from 'recharts';
 
 const formatMoney = (amount: number) => new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', minimumFractionDigits: 0 }).format(amount);
 const COLORS = ['#748E78', '#C85A5A', '#D3C4A5', '#BBADA2', '#999999'];
@@ -96,7 +96,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ records, category, categor
         
         const filteredList = ts.filter(t => {
             if (teaFilter.shop !== 'all' && t.shop !== teaFilter.shop) return false;
-            if (teaFilter.month !== 'all' && (new Date(t.date).getMonth() + 1).toString() !== teaFilter.month) return false;
+            // Apply month filter only if viewing 'Year' (since 'Month' view is already filtered to current month)
+            if (timeRange === 'year' && teaFilter.month !== 'all' && (new Date(t.date).getMonth() + 1).toString() !== teaFilter.month) return false;
             if (teaFilter.rating !== 'all' && t.rating < Number(teaFilter.rating)) return false;
             return true;
         });
@@ -108,7 +109,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ records, category, categor
             filteredList,
             options: { shops: Array.from(shopsSet), months: Array.from(monthsSet).sort((a,b)=>a-b) }
         };
-    }, [filteredRecords, category, teaFilter]);
+    }, [filteredRecords, category, teaFilter, timeRange]);
 
     // Mahjong Stats
     const mahjongStats = useMemo(() => {
@@ -152,43 +153,59 @@ export const StatsView: React.FC<StatsViewProps> = ({ records, category, categor
     }, [filteredRecords, category, records]);
 
     return (
-        <div className="px-6 animate-fade-in mb-6 space-y-6">
-            {/* Time Filter */}
-            <div className="bg-white p-1 rounded-xl flex shadow-sm border border-gray-100 mx-auto max-w-[200px]">
-                <button onClick={() => setTimeRange('month')} className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${timeRange === 'month' ? 'bg-muji-ink text-white shadow-sm' : 'text-gray-400'}`}>本月</button>
-                <button onClick={() => setTimeRange('year')} className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${timeRange === 'year' ? 'bg-muji-ink text-white shadow-sm' : 'text-gray-400'}`}>全年</button>
+        <div className="px-6 animate-fade-in mb-6 space-y-4">
+            
+            {/* Header Controls Container */}
+            <div className="relative flex justify-center items-center mb-4 min-h-[40px]">
+                
+                {/* Time Filter - Centered and Original Size */}
+                <div className="bg-white p-1 rounded-xl flex shadow-sm border border-gray-100 w-[180px] relative z-10">
+                    <button onClick={() => setTimeRange('month')} className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${timeRange === 'month' ? 'bg-muji-ink text-white shadow-sm' : 'text-gray-400'}`}>本月</button>
+                    <button onClick={() => setTimeRange('year')} className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${timeRange === 'year' ? 'bg-muji-ink text-white shadow-sm' : 'text-gray-400'}`}>全年</button>
+                </div>
+
+                {/* Type Filter - Absolute Right & Smaller */}
+                {category === 'daily' && (
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2 z-20">
+                         <div className="bg-gray-100 p-0.5 rounded-lg flex shadow-inner">
+                            <button onClick={() => setDailyType('expense')} className={`px-2 py-1 text-[10px] font-medium rounded-md transition-all ${dailyType === 'expense' ? 'bg-white shadow text-muji-green font-bold' : 'text-gray-400'}`}>支出</button>
+                            <button onClick={() => setDailyType('income')} className={`px-2 py-1 text-[10px] font-medium rounded-md transition-all ${dailyType === 'income' ? 'bg-white shadow text-muji-red font-bold' : 'text-gray-400'}`}>收入</button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {category === 'daily' && dailyStats && (
                 <>
-                    <div className="flex justify-center mb-1">
-                        <div className="bg-gray-100 p-1 rounded-lg flex text-xs">
-                            <button onClick={() => setDailyType('expense')} className={`px-4 py-1.5 rounded-md transition-all ${dailyType === 'expense' ? 'bg-white shadow text-muji-green font-bold' : 'text-gray-400'}`}>支出分析</button>
-                            <button onClick={() => setDailyType('income')} className={`px-4 py-1.5 rounded-md transition-all ${dailyType === 'income' ? 'bg-white shadow text-muji-red font-bold' : 'text-gray-400'}`}>收入分析</button>
-                        </div>
-                    </div>
-
+                    {/* Trend Chart (LineChart) */}
                     <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
                         <h3 className="text-center text-xs tracking-widest uppercase mb-4 text-gray-400">{timeRange === 'year' ? '年度收支走勢' : (dailyType === 'expense' ? '本月支出走勢' : '本月收入走勢')}</h3>
                         <div className="h-40">
                             <ResponsiveContainer>
-                                <BarChart data={dailyStats.trendData}>
+                                <LineChart data={dailyStats.trendData}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
                                     <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fill: '#999'}} interval={timeRange === 'year' ? 0 : 4} />
                                     <Tooltip 
                                         contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)'}}
                                         formatter={(val: any) => formatMoney(val)}
-                                        cursor={{fill: 'transparent'}}
+                                        cursor={{ stroke: '#eee', strokeWidth: 1 }}
                                     />
                                     {timeRange === 'year' ? (
                                         <>
-                                            <Bar dataKey="income" fill="#C85A5A" radius={[2, 2, 0, 0]} stackId="a" />
-                                            <Bar dataKey="expense" fill="#748E78" radius={[2, 2, 0, 0]} stackId="b" />
+                                            <Line type="monotone" dataKey="income" stroke="#C85A5A" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                                            <Line type="monotone" dataKey="expense" stroke="#748E78" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                                         </>
                                     ) : (
-                                        <Bar dataKey="value" fill={dailyType === 'income' ? "#C85A5A" : "#748E78"} radius={[2, 2, 0, 0]} />
+                                        <Line 
+                                            type="monotone" 
+                                            dataKey="value" 
+                                            stroke={dailyType === 'income' ? "#C85A5A" : "#748E78"} 
+                                            strokeWidth={3} 
+                                            dot={false}
+                                            activeDot={{ r: 5 }}
+                                        />
                                     )}
-                                </BarChart>
+                                </LineChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
@@ -270,14 +287,19 @@ export const StatsView: React.FC<StatsViewProps> = ({ records, category, categor
                                 <option value="all">所有店家</option>
                                 {teaStats.options.shops.map(s => <option key={s} value={s}>{s}</option>)}
                             </select>
-                            <select 
-                                value={teaFilter.month} 
-                                onChange={(e) => setTeaFilter({...teaFilter, month: e.target.value})}
-                                className="bg-white border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-600 outline-none min-w-[70px]"
-                            >
-                                <option value="all">所有月份</option>
-                                {teaStats.options.months.map(m => <option key={m} value={m.toString()}>{m}月</option>)}
-                            </select>
+                            
+                            {/* Hide month filter if viewing 'Month' range, as it's redundant */}
+                            {timeRange === 'year' && (
+                                <select 
+                                    value={teaFilter.month} 
+                                    onChange={(e) => setTeaFilter({...teaFilter, month: e.target.value})}
+                                    className="bg-white border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-600 outline-none min-w-[70px]"
+                                >
+                                    <option value="all">所有月份</option>
+                                    {teaStats.options.months.map(m => <option key={m} value={m.toString()}>{m}月</option>)}
+                                </select>
+                            )}
+
                             <select 
                                 value={teaFilter.rating} 
                                 onChange={(e) => setTeaFilter({...teaFilter, rating: e.target.value})}

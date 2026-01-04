@@ -30,13 +30,39 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ records, onDelete, o
         const dateStr = `${viewDate.getFullYear()}-${String(viewDate.getMonth()+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const rs = filteredRecords.filter(r => r.date === dateStr);
         const hasData = rs.length > 0;
-        const count = rs.length;
-        const total = rs.reduce((a,c) => { 
-            if ((c as DailyRecord).type === 'income' || (c as MahjongRecord).isWin) return a + Number(c.amount); 
-            if ((c as DailyRecord).type === 'expense' || (c.category === 'mahjong' && !(c as MahjongRecord).isWin) || c.category === 'tea') return a - Number(c.amount); 
-            return a; 
-        }, 0);
-        return { dateStr, hasData, total, count };
+        
+        // For Daily
+        let incCount = 0;
+        let expCount = 0;
+        // For Tea/Mahjong
+        let count = 0;
+        let total = 0;
+
+        rs.forEach(c => {
+            let val = Number(c.amount);
+            
+            if (c.category === 'daily') {
+                if ((c as DailyRecord).type === 'income') {
+                    incCount++;
+                    total += val;
+                } else {
+                    expCount++;
+                    total -= val;
+                }
+            } else if (c.category === 'mahjong') {
+                count++; // Count number of games (jiang)
+                if ((c as MahjongRecord).isWin) {
+                     total += val;
+                } else {
+                     total -= val;
+                }
+            } else if (c.category === 'tea') {
+                count++; // Count number of cups
+                total -= val;
+            }
+        });
+
+        return { dateStr, hasData, total, incCount, expCount, count };
     };
 
     const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
@@ -76,13 +102,30 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ records, onDelete, o
                     {Array.from({length: daysInMonth}).map((_,i)=> {
                         const day = i+1; const info = getDayInfo(day); const isSel = info.dateStr === selDate;
                         return ( 
-                            <div key={day} onClick={()=>setSelDate(info.dateStr)} className={`flex flex-col items-center justify-start pt-1 cursor-pointer h-12 w-full mx-auto rounded-lg relative border transition-all duration-200 ${isSel ? 'border-muji-ink bg-muji-ink/5' : 'border-transparent hover:border-gray-100'}`}>
+                            <div key={day} onClick={()=>setSelDate(info.dateStr)} className={`flex flex-col items-center justify-start pt-1 cursor-pointer h-14 w-full mx-auto rounded-lg relative border transition-all duration-200 ${isSel ? 'border-muji-ink bg-muji-ink/5' : 'border-transparent hover:border-gray-100'}`}>
                                 <span className={`relative z-10 text-[10px] font-medium leading-none ${isSel?'text-muji-ink font-bold':'text-gray-400'}`}>{day}</span>
                                 {info.hasData && (
-                                    <div className="flex items-center gap-0.5 mt-1 relative z-10">
-                                        <span className="text-[8px] bg-gray-100 text-gray-500 px-1 rounded-full h-3 flex items-center justify-center">{info.count}</span>
-                                        <span className={`text-[10px] font-bold tracking-tight ${info.total >= 0 ? 'text-muji-red' : 'text-muji-green'}`}>
-                                            {info.total === 0 ? '-' : Math.abs(info.total)}
+                                    <div className="flex flex-col items-center mt-1 w-full px-0.5">
+                                        {/* Display logic based on Category */}
+                                        {category === 'daily' && (
+                                            <div className="flex items-center justify-center gap-1 mb-0.5">
+                                                {info.incCount > 0 && <span className="flex items-center text-[8px] text-muji-red font-bold"><span className="w-1 h-1 rounded-full bg-muji-red mr-0.5"></span>{info.incCount}</span>}
+                                                {info.expCount > 0 && <span className="flex items-center text-[8px] text-muji-green font-bold"><span className="w-1 h-1 rounded-full bg-muji-green mr-0.5"></span>{info.expCount}</span>}
+                                            </div>
+                                        )}
+                                        {category === 'tea' && info.count > 0 && (
+                                            <div className="mb-0.5">
+                                                <span className="inline-block px-1.5 py-0.5 rounded-full bg-muji-kraft text-white text-[8px] leading-none font-medium scale-90">{info.count}杯</span>
+                                            </div>
+                                        )}
+                                        {category === 'mahjong' && info.count > 0 && (
+                                             <div className="mb-0.5">
+                                                <span className="inline-block px-1.5 py-0.5 rounded-full bg-muji-ink text-white text-[8px] leading-none font-medium scale-90">{info.count}將</span>
+                                            </div>
+                                        )}
+
+                                        <span className={`text-[9px] font-bold tracking-tight leading-none ${info.total >= 0 ? 'text-muji-red' : 'text-muji-green'}`}>
+                                            {Math.abs(info.total)}
                                         </span>
                                     </div>
                                 )}

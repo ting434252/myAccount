@@ -75,6 +75,7 @@ export const TeaForm: React.FC<FormProps> = ({ onAdd, onSubmit, records, initial
     const handleSubmit = () => {
         if(!data.shop) return showNotification("請輸入店家名稱", "error");
         if(!data.item) return showNotification("請輸入品項名稱", "error");
+        if(!data.rating || data.rating === 0) return showNotification("請給予評分", "error");
         if(!data.amt || Number(data.amt) <= 0) return showNotification("請輸入有效金額", "error");
         const payload = { category: 'tea', ...data, amount: Number(data.amt) };
         if (isEditing && onSubmit) onSubmit(payload);
